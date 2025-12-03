@@ -1,0 +1,51 @@
+version: "3.8"
+
+services:
+  ollama:
+    build:
+      context: ./ollama
+      dockerfile: Dockerfile
+      args:
+        OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+    image: aso-ai-ollama
+    ports:
+      - "11434:11434"
+    restart: unless-stopped
+    volumes:
+      - ollama-data:/root/.ollama
+    environment:
+      - OLLAMA_API_KEY=${OLLAMA_API_KEY:-}
+
+  mcp-server:
+    build:
+      context: ./mcp-server
+      dockerfile: ./Dockerfile
+    image: aso-ai-mcp-server
+    ports:
+      - "8000:8000"
+    environment:
+      - MCP_API_KEY=${MCP_API_KEY:-}
+      - OLLAMA_HOST=ollama
+      - OLLAMA_PORT=11434
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  adk-web:
+    build:
+      context: ../adk-web
+      dockerfile: ../docker/adk-web/Dockerfile
+    image: aso-ai-adk-web
+    ports:
+      - "3000:3000"
+    environment:
+      - ADK_WORKING_DIRECTORY=/app/demo-files
+      - ADK_SERVER_SCRIPT_PATH=/app/server.py
+      - ADK_MODEL=${ADK_MODEL:-ollama_chat/llama3.2:3b}
+      - MCP_API_KEY=${MCP_API_KEY:-}
+    depends_on:
+      - mcp-server
+    restart: unless-stopped
+
+volumes:
+  ollama-data:
